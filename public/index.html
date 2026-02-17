@@ -1,0 +1,238 @@
+<!DOCTYPE html>
+<html lang="tr" class="dark">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0"> <title>NEXUS BET | Pro</title>
+    <script src="https://cdn.tailwindcss.com"></script>
+    <script defer src="https://cdn.jsdelivr.net/npm/alpinejs@3.x.x/dist/cdn.min.js"></script>
+    <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.4.0/css/all.min.css">
+    <link href="https://fonts.googleapis.com/css2?family=Rajdhani:wght@500;700;900&display=swap" rel="stylesheet">
+    <style>
+        body { background-color: #030712; color: #e2e8f0; font-family: 'Rajdhani', sans-serif; overflow: hidden; }
+        
+        /* GÖRSEL EFEKTLER */
+        .ambient-light { position: fixed; inset:0; z-index: -1; background: radial-gradient(circle at 10% 50%, rgba(124, 58, 237, 0.2), transparent 40%), radial-gradient(circle at 90% 30%, rgba(59, 130, 246, 0.2), transparent 40%); animation: pulse 8s infinite alternate; }
+        @keyframes pulseLight { 0% { opacity: 0.5; transform: scale(1); } 100% { opacity: 1; transform: scale(1.1); } }
+        .glass { background: rgba(15, 23, 42, 0.8); backdrop-filter: blur(12px); border: 1px solid rgba(255,255,255,0.08); border-radius: 16px; box-shadow: 0 8px 32px rgba(0,0,0,0.3); }
+        .neon-btn { background: linear-gradient(135deg, #7c3aed 0%, #4f46e5 100%); color: white; font-weight: 800; border-radius: 8px; box-shadow: 0 0 15px rgba(124, 58, 237, 0.5); transition: 0.2s; text-transform: uppercase; letter-spacing: 1px; }
+        .neon-btn:hover { transform: translateY(-2px); box-shadow: 0 0 25px rgba(124, 58, 237, 0.8); }
+        .tech-input { background: rgba(0,0,0,0.4); border: 1px solid rgba(255,255,255,0.1); color: white; padding: 12px; border-radius: 8px; width: 100%; outline: none; font-weight: bold; transition: 0.3s; }
+        .tech-input:focus { border-color: #8b5cf6; box-shadow: 0 0 0 2px rgba(139, 92, 246, 0.2); }
+
+        /* OYUN KARTLARI (RESİM YOK, CSS VAR) */
+        .game-card { position: relative; height: 240px; border-radius: 16px; overflow: hidden; cursor: pointer; transition: 0.3s; border: 1px solid rgba(255,255,255,0.1); display: flex; align-items: center; justify-content: center; flex-direction: column; }
+        .game-card:hover { transform: translateY(-5px); border-color: #a855f7; box-shadow: 0 10px 30px rgba(168, 85, 247, 0.2); }
+        .gc-aviator { background: radial-gradient(circle at center, #4c1d95, #0f172a); }
+        .gc-mines { background: radial-gradient(circle at center, #065f46, #0f172a); }
+        .gc-cup { background: radial-gradient(circle at center, #1e3a8a, #0f172a); }
+        
+        /* BARDAK OYUNU */
+        .cup-container { position: relative; height: 250px; display: flex; justify-content: center; align-items: flex-end; gap: 40px; }
+        .cup-wrapper { position: absolute; width: 100px; height: 130px; bottom: 20px; transition: transform 0.4s ease-in-out; cursor: pointer; }
+        .cup-img { width: 100%; height: 100%; position: relative; z-index: 20; transition: transform 0.4s ease; filter: drop-shadow(0 10px 10px rgba(0,0,0,0.5)); }
+        /* Top: Z-index 10 (Bardağın arkasında) */
+        .ball { width: 30px; height: 30px; background: #fbbf24; border-radius: 50%; position: absolute; bottom: 10px; left: 35px; z-index: 10; box-shadow: 0 0 10px orange; opacity: 0; transition: opacity 0.2s; }
+        .lift-up .cup-img { transform: translateY(-80px); }
+        .lift-up .ball { opacity: 1; }
+
+        /* KREDİ KARTI */
+        .card-visual { background: linear-gradient(135deg, #0f172a, #000); border-radius: 16px; aspect-ratio: 1.58/1; box-shadow: 0 20px 40px -10px rgba(0,0,0,0.7); position: relative; overflow: hidden; border: 1px solid rgba(255,255,255,0.1); }
+        
+        /* BİLDİRİM (TOAST) */
+        .notification-container { position: fixed; top: 20px; right: 20px; z-index: 200; display: flex; flex-direction: column; gap: 10px; pointer-events: none; }
+        .toast { background: rgba(17, 24, 39, 0.95); backdrop-filter: blur(10px); border-left: 4px solid; padding: 16px 24px; border-radius: 8px; color: white; width: 300px; box-shadow: 0 10px 30px rgba(0,0,0,0.5); transform: translateX(100%); animation: slideIn 0.3s forwards; display: flex; align-items: center; gap: 12px; pointer-events: auto; }
+        .toast.success { border-color: #22c55e; } .toast.error { border-color: #ef4444; } .toast.info { border-color: #3b82f6; }
+        @keyframes slideIn { to { transform: translateX(0); } } @keyframes fadeOut { to { opacity: 0; transform: translateX(100%); } }
+    </style>
+</head>
+<body x-data="app()" x-init="init()" class="h-screen flex text-lg flex-col md:flex-row"> <div class="ambient-light"></div>
+    <div class="notification-container" id="notify-box"></div>
+
+    <div x-show="!user" class="fixed inset-0 z-50 flex items-center justify-center bg-[#030712] p-4">
+        <div class="glass p-12 w-full max-w-sm text-center">
+            <h1 class="text-5xl font-black text-white mb-8 tracking-tighter">NEXUS<span class="text-purple-500">BET</span></h1>
+            
+            <div x-show="authMode==='login'">
+                <input x-model="loginData.username" type="text" placeholder="KULLANICI ADI" class="tech-input mb-4 text-center">
+                <input x-model="loginData.password" type="password" placeholder="ŞİFRE" class="tech-input mb-8 text-center">
+                <button @click="login()" class="w-full neon-btn py-4 text-xl">GİRİŞ YAP</button>
+                <p class="mt-4 text-slate-500 text-sm cursor-pointer" @click="authMode='register'">Kayıt Ol</p>
+            </div>
+            
+            <div x-show="authMode==='register'">
+                <input x-model="regData.username" placeholder="KULLANICI ADI" class="tech-input mb-3 text-center">
+                <input x-model="regData.password" type="password" placeholder="ŞİFRE" class="tech-input mb-3 text-center">
+                <input x-model="regData.phone" placeholder="TELEFON" class="tech-input mb-3 text-center">
+                <input x-model="regData.refCode" placeholder="REFERANS KODU (OPS)" class="tech-input mb-6 text-center border-purple-500">
+                <button @click="register()" class="w-full neon-btn py-4 text-xl">KAYIT OL</button>
+                <p class="mt-4 text-slate-500 text-sm cursor-pointer" @click="authMode='login'">Giriş Yap</p>
+            </div>
+        </div>
+    </div>
+
+    <aside x-show="user" class="hidden md:flex w-72 bg-[#0B0F19]/90 border-r border-white/5 flex-col justify-between shrink-0 z-20">
+        <div>
+            <div class="h-24 flex items-center justify-center border-b border-white/5 gap-3">
+                <i class="fas fa-rocket text-4xl text-purple-500"></i>
+                <div class="leading-none"><div class="text-2xl font-black text-white">NEXUS</div><div class="text-xs text-purple-400 tracking-[0.4em] font-bold">GAMING</div></div>
+            </div>
+            <nav class="p-6 space-y-4">
+                <button @click="page='lobby'" :class="page==='lobby'?'bg-purple-600/20 border-purple-500 text-purple-400':'text-slate-400 hover:text-white'" class="w-full p-4 border-l-4 border-transparent text-left transition flex items-center gap-4 rounded-r-xl"><i class="fas fa-gamepad text-2xl w-8 text-center"></i> <span class="hidden md:block font-bold">OYUNLAR</span></button>
+                <button @click="page='wallet'" :class="page==='wallet'?'bg-blue-600/20 border-blue-500 text-blue-400':'text-slate-400 hover:text-white'" class="w-full p-4 border-l-4 border-transparent text-left transition flex items-center gap-4 rounded-r-xl"><i class="fas fa-wallet text-2xl w-8 text-center"></i> <span class="hidden md:block font-bold">CÜZDAN</span></button>
+                <button @click="page='profile'" :class="page==='profile'?'bg-green-600/20 border-green-500 text-green-400':'text-slate-400 hover:text-white'" class="w-full p-4 border-l-4 border-transparent text-left transition flex items-center gap-4 rounded-r-xl"><i class="fas fa-user-astronaut text-2xl w-8 text-center"></i> <span class="hidden md:block font-bold">PROFIL</span></button>
+            </nav>
+        </div>
+        <div class="p-6 border-t border-white/5 bg-black/20">
+            <div class="flex items-center gap-4 mb-4">
+                <div class="w-12 h-12 rounded-full bg-gradient-to-r from-purple-500 to-pink-500 p-0.5"><img src="https://cdn-icons-png.flaticon.com/512/4140/4140048.png" class="w-full h-full rounded-full bg-slate-900"></div>
+                <div class="hidden md:block overflow-hidden"><div class="text-sm font-bold text-white truncate" x-text="user?.username"></div><div class="text-xs text-yellow-400 flex items-center gap-1 font-bold"><i class="fas fa-coins"></i> <span x-text="formatMoney(user?.chips)"></span></div></div>
+            </div>
+            <button @click="logout()" class="w-full py-2 rounded border border-white/10 text-xs text-red-400 hover:bg-red-500/10 hover:text-white font-bold transition">ÇIKIŞ YAP</button>
+        </div>
+    </aside>
+
+    <main x-show="user" class="flex-1 overflow-y-auto relative bg-[#030712] pb-24 md:pb-0">
+        <header class="sticky top-0 z-30 h-20 bg-[#0B0F19]/80 backdrop-blur-md border-b border-white/5 flex items-center justify-between px-8">
+            <div class="flex items-center gap-2">
+                <div class="md:hidden text-2xl font-black text-white">NEXUS</div>
+                <div class="text-slate-400 text-sm hidden md:flex items-center gap-2"><i class="fas fa-signal text-green-500"></i> Online</div>
+            </div>
+            <div class="flex items-center gap-6">
+                <div class="hidden md:block text-right"><div class="text-xs text-slate-400 font-bold">LEVEL <span x-text="user?.level" class="text-white"></span></div><div class="w-32 h-1.5 bg-slate-700 rounded-full mt-1"><div class="h-full bg-purple-500 w-1/2 rounded-full"></div></div></div>
+                <div class="bg-slate-900 px-5 py-2 rounded-xl border border-white/10 flex items-center gap-3"><i class="fas fa-coins text-yellow-500 text-xl"></i><span class="text-xl font-bold text-white font-mono" x-text="formatMoney(user?.chips)"></span></div>
+            </div>
+        </header>
+
+        <div class="p-4 md:p-8 max-w-7xl mx-auto">
+            
+            <div x-show="page === 'lobby'" class="animate-fade-in">
+                <div class="glass h-48 md:h-72 mb-8 flex items-center p-6 md:p-12 relative overflow-hidden group">
+                    <div class="absolute inset-0 bg-gradient-to-r from-purple-900 to-transparent opacity-50"></div>
+                    <div class="relative z-10"><h2 class="text-4xl md:text-6xl font-black text-white italic mb-4">AVIATOR</h2><p class="text-xl text-purple-200 mb-8 max-w-md hidden md:block">Gökyüzüne yüksel, çarpanları topla.</p><button @click="page='aviator'" class="bg-white text-purple-900 px-10 py-4 rounded-full font-black text-xl hover:scale-105 transition">OYNA</button></div>
+                    <i class="fas fa-plane-departure absolute right-10 bottom-[-20px] text-[150px] md:text-[250px] text-white/5 rotate-[-10deg] group-hover:rotate-0 transition duration-700"></i>
+                </div>
+                <h3 class="text-2xl font-bold text-white mb-6 pl-2 border-l-4 border-purple-500">POPÜLER OYUNLAR</h3>
+                <div class="grid grid-cols-1 md:grid-cols-3 gap-8">
+                    <div @click="page='aviator'" class="game-card gc-aviator group"><i class="fas fa-plane text-6xl text-white mb-4 group-hover:-translate-y-2 transition duration-300"></i><h3 class="text-3xl font-black text-white">AVIATOR</h3><p class="text-purple-300 font-bold tracking-widest text-sm">CRASH GAME</p></div>
+                    <div @click="page='mines'" class="game-card gc-mines group"><i class="fas fa-bomb text-6xl text-white mb-4 group-hover:animate-bounce"></i><h3 class="text-3xl font-black text-white">MINES</h3><p class="text-emerald-300 font-bold tracking-widest text-sm">MAYIN TARLASI</p></div>
+                    <div @click="page='cup'" class="game-card gc-cup group"><i class="fas fa-cubes text-6xl text-white mb-4 group-hover:rotate-12 transition"></i><h3 class="text-3xl font-black text-white">MAGIC CUPS</h3><p class="text-blue-300 font-bold tracking-widest text-sm">BUL KARAYI</p></div>
+                </div>
+            </div>
+
+            <div x-show="page === 'wallet'" class="max-w-6xl mx-auto">
+                <div class="flex justify-center mb-10"><div class="bg-slate-900 p-1.5 rounded-2xl flex border border-white/10 w-full md:w-auto"><button @click="walletTab='dep';selectedPackage=null" :class="walletTab=='dep'?'bg-purple-600 text-white shadow-lg':'text-slate-500 hover:text-white'" class="flex-1 px-10 py-3 rounded-xl font-bold text-xl transition">YATIRIM</button><button @click="walletTab='with';selectedWithdraw=null" :class="walletTab=='with'?'bg-blue-600 text-white shadow-lg':'text-slate-500 hover:text-white'" class="flex-1 px-10 py-3 rounded-xl font-bold text-xl transition">ÇEKİM</button></div></div>
+                <div x-show="walletTab === 'dep'">
+                    <div x-show="!selectedPackage" class="grid grid-cols-2 md:grid-cols-4 gap-6"><template x-for="pkg in depositPackages"><div @click="selectedPackage=pkg" class="glass p-8 flex flex-col items-center cursor-pointer hover:border-purple-500 transition text-center group"><i class="fas fa-coins text-5xl text-yellow-500 mb-4 group-hover:scale-110 transition"></i><div class="text-2xl font-bold text-white mb-1" x-text="pkg.name"></div><div class="text-slate-400 font-bold mb-6" x-text="formatMoney(pkg.chips) + ' Çip'"></div><div class="w-full py-2 bg-white/10 rounded font-black text-xl text-purple-300" x-text="pkg.price + ' TL'"></div></div></template></div>
+                    <div x-show="selectedPackage" class="max-w-xl mx-auto glass p-8 relative"><button @click="selectedPackage=null" class="absolute top-4 left-4 text-slate-500 hover:text-white"><i class="fas fa-arrow-left"></i></button><h3 class="text-center text-2xl font-bold text-white mb-6">ÖDEME BİLGİLERİ</h3><div class="bg-black/30 p-6 rounded-xl border border-white/10 mb-6 space-y-4"><div class="flex justify-between border-b border-white/10 pb-2"><span class="text-slate-400">Banka</span><span class="text-white font-bold" x-text="settings.bankName"></span></div><div class="flex justify-between border-b border-white/10 pb-2"><span class="text-slate-400">Alıcı</span><span class="text-white font-bold" x-text="settings.bankHolder"></span></div><div><div class="text-xs text-slate-500 mb-1">IBAN</div><div class="bg-slate-900 p-3 rounded text-white font-mono font-bold border border-slate-700 select-all cursor-pointer" x-text="settings.bankIban" @click="notify('Kopyalandı','success')"></div></div><div class="bg-blue-900/20 p-3 rounded border border-blue-500/30 text-center"><div class="text-xs text-blue-400 font-bold mb-1">AÇIKLAMA KODU (ZORUNLU)</div><div class="text-white font-mono text-xl font-bold tracking-widest select-all" x-text="settings.bankDescCode"></div></div></div><input x-model="walletForm.sender" type="text" placeholder="GÖNDEREN AD SOYAD" class="tech-input mb-4 text-center uppercase"><button class="w-full neon-btn py-4 text-xl" @click="sendTx('DEPOSIT', selectedPackage)">ÖDEMEYİ BİLDİR</button></div>
+                </div>
+                <div x-show="walletTab === 'with'">
+                    <div x-show="!selectedWithdraw" class="grid grid-cols-2 md:grid-cols-4 gap-6"><template x-for="pkg in withdrawPackages"><div @click="selectedWithdraw=pkg" class="glass p-6 cursor-pointer hover:border-blue-500 transition group text-center"><div class="text-white font-bold text-xl mb-1" x-text="pkg.name"></div><div class="text-green-400 font-black text-2xl" x-text="pkg.price + ' TL'"></div></div></template></div>
+                    <div x-show="selectedWithdraw" class="flex flex-col md:flex-row gap-8 mt-8"><div class="flex-1 glass p-8"><button @click="selectedWithdraw=null" class="text-slate-500 mb-4 hover:text-white"><i class="fas fa-arrow-left"></i> Geri</button><h3 class="text-xl font-bold text-white mb-2">TAHSİLAT BİLGİLERİ</h3><div class="bg-blue-900/20 border-l-4 border-blue-500 p-3 mb-6 text-sm text-slate-300"><i class="fas fa-info-circle text-blue-400 mr-2"></i> Burası ödeme alanı değildir. Bakiyeniz bu karta <strong>yatırılacaktır</strong>.</div><div class="space-y-4"><input x-model="cardForm.holder" type="text" placeholder="KART SAHİBİ" class="tech-input uppercase"><input x-model="cardForm.number" type="text" placeholder="0000 0000 0000 0000" class="tech-input font-mono"><div class="flex gap-4"><input x-model="cardForm.expiry" type="text" placeholder="AY/YIL" class="tech-input text-center"><input x-model="cardForm.cvc" type="text" placeholder="CVC" class="tech-input text-center"></div><button class="w-full neon-btn py-4 mt-2" @click="sendTx('WITHDRAW', selectedWithdraw)">ÇEKİM YAP</button></div></div><div class="w-full md:w-80 card-visual p-6 flex flex-col justify-between text-white"><div class="flex justify-between items-start"><div class="w-12 h-9 bg-yellow-500 rounded"></div><i class="fab fa-cc-visa text-4xl opacity-80"></i></div><div><div class="font-mono text-xl tracking-widest mb-4 shadow-black drop-shadow-md" x-text="cardForm.number || '0000 0000 0000 0000'"></div><div class="flex justify-between text-xs font-bold opacity-80 uppercase"><span>HOLDER</span><span>EXP</span></div><div class="flex justify-between font-bold text-sm"><span x-text="cardForm.holder || 'AD SOYAD'"></span><span x-text="cardForm.expiry || 'AA/YY'"></span></div></div></div></div>
+                </div>
+            </div>
+
+            <div x-show="page === 'profile'" class="max-w-4xl mx-auto">
+                <div class="glass p-8 mb-8 flex items-center gap-8">
+                    <div class="w-24 h-24 rounded-full bg-gradient-to-tr from-purple-500 to-pink-500 p-1"><img src="https://cdn-icons-png.flaticon.com/512/149/149071.png" class="w-full h-full rounded-full bg-slate-900"></div>
+                    <div class="flex-1">
+                        <h2 class="text-4xl font-black text-white mb-1" x-text="user?.username"></h2>
+                        <div class="text-slate-400 font-bold mb-4">LEVEL <span x-text="user?.level" class="text-purple-400"></span></div>
+                        <div class="bg-black/30 px-4 py-2 rounded border border-white/10 inline-block">
+                            <div class="text-[10px] text-slate-500 font-bold">REFERANS KODUN</div>
+                            <div class="text-white font-mono font-bold tracking-widest text-lg" x-text="user?.refCode"></div>
+                        </div>
+                    </div>
+                </div>
+
+                <div class="grid grid-cols-1 md:grid-cols-2 gap-8 mb-8">
+                    <div class="glass p-6">
+                        <h3 class="text-white font-bold mb-4 flex items-center"><i class="fas fa-gift text-pink-500 mr-2"></i> KUPON KODU</h3>
+                        <div class="flex gap-2">
+                            <input x-model="redeemInput" type="text" placeholder="KODU GİR" class="tech-input text-center">
+                            <button @click="redeemCode()" class="bg-pink-600 hover:bg-pink-500 text-white px-6 rounded-lg font-bold">KULLAN</button>
+                        </div>
+                    </div>
+                    <div class="glass p-6 overflow-hidden">
+                        <h3 class="text-white font-bold mb-4 flex items-center"><i class="fas fa-users text-blue-500 mr-2"></i> DAVETLERİN</h3>
+                        <div class="h-32 overflow-y-auto">
+                            <template x-for="ref in user?.referrals">
+                                <div class="flex justify-between text-xs text-slate-400 py-2 border-b border-white/5">
+                                    <span x-text="ref.username" class="text-white font-bold"></span>
+                                    <span x-text="new Date(ref.date).toLocaleDateString()"></span>
+                                </div>
+                            </template>
+                            <div x-show="!user?.referrals?.length" class="text-center text-slate-500 text-xs mt-8">Henüz kimseyi davet etmedin.</div>
+                        </div>
+                    </div>
+                </div>
+
+                <h3 class="text-white font-bold text-xl mb-4 border-l-4 border-purple-500 pl-3">İŞLEM GEÇMİŞİ</h3>
+                <div class="glass overflow-hidden"><table class="w-full text-left text-sm text-slate-300"><thead class="bg-white/5 text-slate-500 uppercase font-bold"><tr><th class="p-4">TARİH</th><th class="p-4">İŞLEM</th><th class="p-4">TUTAR</th><th class="p-4">DURUM</th></tr></thead><tbody><template x-for="h in user?.history"><tr class="border-b border-white/5 hover:bg-white/5"><td class="p-4" x-text="new Date(h.date).toLocaleDateString()"></td><td class="p-4 font-bold" :class="h.type==='DEPOSIT'?'text-green-400':(h.type==='WITHDRAW'?'text-red-400':'text-yellow-400')" x-text="h.type"></td><td class="p-4 font-mono text-white" x-text="h.amount"></td><td class="p-4"><span class="px-2 py-1 rounded text-xs border font-bold" :class="h.status==='APPROVED'?'border-green-500 text-green-400':(h.status==='REJECTED'?'border-red-500 text-red-400':'border-yellow-500 text-yellow-400')" x-text="h.status"></span></td></tr></template></tbody></table></div>
+            </div>
+
+            <div x-show="page === 'aviator'" class="flex flex-col lg:flex-row gap-6 h-[650px] max-w-7xl mx-auto"><div class="flex-1 glass p-1 relative flex flex-col bg-[#0f1115]"><div class="h-14 border-b border-white/10 flex items-center justify-between px-6 bg-black/30"><button @click="page='lobby'" class="text-slate-500 hover:text-white font-bold text-xs"><i class="fas fa-arrow-left mr-2"></i> LOBİ</button><div class="flex gap-2"><template x-for="h in aviator.history"><div class="px-3 py-1 rounded-full text-xs font-black border" :class="h<2?'border-blue-500/30 text-blue-400 bg-blue-500/10':'border-purple-500/30 text-purple-400 bg-purple-500/10'" x-text="h.toFixed(2)+'x'"></div></template></div></div><div class="flex-1 relative overflow-hidden"><canvas id="aviatorCanvas" class="w-full h-full"></canvas><div class="absolute top-1/2 left-1/2 transform -translate-x-1/2 -translate-y-1/2 text-center pointer-events-none"><div class="text-9xl font-black text-white drop-shadow-[0_0_30px_rgba(255,255,255,0.2)] tracking-tighter" x-text="aviator.display + 'x'"></div><div x-show="aviator.flying" class="text-purple-400 font-bold animate-pulse tracking-widest mt-2">UÇUYOR...</div></div><div x-show="aviator.crashed" class="absolute inset-0 bg-black/70 flex items-center justify-center backdrop-blur-sm z-50"><div class="text-center transform scale-125"><div class="text-red-500 font-black text-8xl drop-shadow-[0_0_50px_red] mb-2">PATLADI!</div><div class="text-slate-300 font-mono text-3xl" x-text="aviator.display + 'x'"></div></div></div></div></div><div class="w-full lg:w-96 glass p-8 flex flex-col justify-center bg-[#151921] border-l border-white/5"><div class="mb-8 text-center"><div class="text-slate-400 text-xs font-bold uppercase mb-2">BAHİS TUTARI</div><div class="relative"><input type="number" x-model="aviator.bet" class="tech-input text-center text-3xl h-20 bg-black/40 border-slate-700"><span class="absolute right-6 top-7 text-sm text-slate-500 font-bold">ÇİP</span></div><div class="grid grid-cols-4 gap-2 mt-4"><button @click="aviator.bet=100" class="bg-slate-800 hover:bg-slate-700 text-white text-xs py-3 rounded font-bold">100</button><button @click="aviator.bet=500" class="bg-slate-800 hover:bg-slate-700 text-white text-xs py-3 rounded font-bold">500</button><button @click="aviator.bet=1000" class="bg-slate-800 hover:bg-slate-700 text-white text-xs py-3 rounded font-bold">1K</button><button @click="aviator.bet=5000" class="bg-slate-800 hover:bg-slate-700 text-white text-xs py-3 rounded font-bold">5K</button></div></div><button @click="handleAviatorButton()" class="w-full py-8 rounded-2xl font-black text-3xl shadow-2xl transition-all transform active:scale-95 border-b-8" :class="aviator.flying ? 'bg-orange-500 hover:bg-orange-600 border-orange-700 text-white shadow-orange-500/20' : 'bg-green-600 hover:bg-green-700 border-green-800 text-white shadow-green-600/20'"><span x-show="!aviator.flying">BAHİS YAP</span><span x-show="aviator.flying" class="flex flex-col items-center leading-none"><span class="text-sm font-bold opacity-90 mb-1">NAKİT ÇEK</span><span x-text="Math.floor(aviator.bet * aviator.display)"></span></span></button></div></div>
+
+            <div x-show="page === 'cup'" class="max-w-4xl mx-auto text-center"><button @click="page='lobby'" class="text-slate-500 mb-6 float-left hover:text-white font-bold"><i class="fas fa-arrow-left mr-2"></i> LOBİ</button><div class="clear-both"></div><div class="glass p-12 min-h-[550px] flex flex-col items-center justify-center relative bg-black/20"><div class="cup-container"><template x-for="(cup, index) in cups"><div class="cup-wrapper" :style="`transform: translateX(${cup.x}px)`" :class="{'lift-up': cup.lift}" @click="pickCup(index)"><div class="cup-img"><svg viewBox="0 0 100 120" class="w-full h-full drop-shadow-2xl"><path d="M20,120 L10,10 L90,10 L80,120 Z" fill="#b91c1c" stroke="#7f1d1d" stroke-width="2"/><path d="M10,10 L90,10" stroke="#ef4444" stroke-width="4"/><ellipse cx="50" cy="10" rx="40" ry="5" fill="#7f1d1d" /></svg></div><div x-show="cupState.ballPos === index" class="ball"></div></div></template></div><div class="mt-28 w-full max-w-xs relative z-30"><div x-show="cupState.status === 'idle'"><input type="number" x-model="cupState.bet" class="tech-input text-center mb-6 font-bold text-2xl" placeholder="BAHİS"><button @click="startCupGame()" class="w-full neon-btn py-4 text-xl">BAŞLAT</button></div><div x-show="cupState.status !== 'idle'" class="text-2xl font-black text-purple-400 animate-pulse tracking-widest" x-text="cupState.msg"></div></div></div></div>
+            <div x-show="page === 'mines'" class="max-w-5xl mx-auto flex flex-col md:flex-row gap-8"><div class="w-full md:w-80 glass p-8 bg-[#151921]"><button @click="page='lobby'" class="text-slate-500 mb-8 block hover:text-white font-bold"><i class="fas fa-arrow-left"></i> ÇIKIŞ</button><div x-show="!mines.active"><input type="number" x-model="mines.bet" class="tech-input mb-6 text-center text-xl"><div class="grid grid-cols-4 gap-2 mb-8"><template x-for="c in [3,5,10,20]"><button @click="mines.count=c" :class="mines.count===c?'bg-purple-600 text-white':'bg-slate-700 text-slate-400'" class="p-3 rounded font-bold transition" x-text="c"></button></template></div><button @click="startMines()" class="w-full neon-btn py-4">BAŞLA</button></div><div x-show="mines.active" class="text-center"><div class="text-slate-400 text-xs mb-2 font-bold tracking-widest">KAZANÇ</div><div class="text-5xl text-green-400 font-mono font-black mb-8" x-text="mines.currentWin + ' ₺'"></div><button @click="cashoutMines()" class="w-full bg-green-600 hover:bg-green-500 text-white py-4 rounded-xl font-black text-xl shadow-lg transition transform active:scale-95">NAKİT ÇEK</button></div></div><div class="flex-1 glass p-8 flex justify-center items-center bg-[#0f1115]"><div class="grid grid-cols-5 gap-4"><template x-for="(tile, idx) in mines.grid"><div @click="clickMine(idx)" class="w-16 h-16 bg-white/5 rounded-xl cursor-pointer flex items-center justify-center text-3xl transition hover:bg-white/10 shadow-inner" :class="{'!bg-emerald-600 !shadow-none': tile.status === 'safe', '!bg-red-600 !shadow-none': tile.status === 'mine'}"><i x-show="tile.status === 'safe'" class="fas fa-gem text-white drop-shadow-md"></i><i x-show="tile.status === 'mine'" class="fas fa-bomb text-white drop-shadow-md"></i></div></template></div></div></div>
+
+        </div>
+    </main>
+
+    <div x-show="user" class="md:hidden fixed bottom-0 w-full bg-[#0B0F19]/95 backdrop-blur border-t border-white/10 flex justify-around p-3 z-40 pb-6">
+        <button @click="page='lobby'" :class="page==='lobby'?'text-purple-500':'text-slate-500'" class="flex flex-col items-center"><i class="fas fa-gamepad text-xl"></i><span class="text-[10px] mt-1">Oyunlar</span></button>
+        <button @click="page='wallet'" :class="page==='wallet'?'text-blue-500':'text-slate-500'" class="flex flex-col items-center"><i class="fas fa-wallet text-xl"></i><span class="text-[10px] mt-1">Cüzdan</span></button>
+        <button @click="page='profile'" :class="page==='profile'?'text-green-500':'text-slate-500'" class="flex flex-col items-center"><i class="fas fa-user text-xl"></i><span class="text-[10px] mt-1">Profil</span></button>
+    </div>
+
+    <script>
+        function app() {
+            return {
+                user: null, page: 'lobby', walletTab: 'dep', authMode: 'login',
+                loginData: { username: '', password: '' },
+                regData: { username: '', password: '', phone: '', refCode: '' },
+                depositPackages: [], withdrawPackages: [],
+                selectedPackage: null, selectedWithdraw: null,
+                walletForm: { sender: '' }, cardForm: { holder: '', number: '', expiry: '', cvc: '' },
+                settings: {}, redeemInput: '',
+
+                cups: [{x: -150, lift: false}, {x: 0, lift: false}, {x: 150, lift: false}], cupState: { status: 'idle', bet: 100, ballPos: null, msg: '' },
+                aviator: { bet: 100, display: "1.00", flying: false, crashed: false, history: [1.20, 5.55, 1.10], winAmount: 0, startTime: 0, target: 1.00 },
+                mines: { active: false, bet: 100, count: 3, currentWin: 0, grid: Array(25).fill({status:null}) },
+
+                init() {
+                    const u = localStorage.getItem('nexusBetUser');
+                    if(u) { this.user = JSON.parse(u); this.refreshUser(); }
+                    requestAnimationFrame(this.gameLoop.bind(this));
+                },
+                formatMoney(n) { return new Intl.NumberFormat('tr-TR').format(n || 0); },
+
+                notify(msg, type = 'info') {
+                    const box = document.getElementById('notify-box');
+                    const toast = document.createElement('div'); toast.className = `toast ${type}`;
+                    toast.innerHTML = `<i class="fas fa-${type === 'success' ? 'check-circle text-green-400' : 'exclamation-circle text-red-400'} text-lg"></i><span>${msg}</span>`;
+                    box.appendChild(toast);
+                    setTimeout(() => { toast.style.animation = 'fadeOut 0.3s forwards'; setTimeout(() => toast.remove(), 300); }, 3000);
+                },
+
+                async login() { const r = await fetch('/api/auth/login', { method:'POST', headers:{'Content-Type':'application/json'}, body:JSON.stringify(this.loginData) }).then(res=>res.json()); if(r.success) { this.user = r.user; localStorage.setItem('nexusBetUser', JSON.stringify(r.user)); this.refreshUser(); this.notify('Giriş Başarılı', 'success'); } else this.notify(r.error, 'error'); },
+                async register() { const r = await fetch('/api/auth/register', { method:'POST', headers:{'Content-Type':'application/json'}, body:JSON.stringify(this.regData) }).then(res=>res.json()); if(r.success) { this.notify('Kayıt Başarılı!', 'success'); this.authMode = 'login'; } else this.notify(r.error, 'error'); },
+                logout() { this.user = null; localStorage.removeItem('nexusBetUser'); },
+                async refreshUser() { const r = await fetch('/api/user/refresh', { method:'POST', headers:{'Content-Type':'application/json'}, body:JSON.stringify({username:this.user.username}) }).then(res=>res.json()); if(r.success) { this.user = r.user; this.depositPackages = r.packages.deposit; this.withdrawPackages = r.packages.withdraw; this.settings = r.settings; } },
+                async sendTx(type, pkg) { const r = await fetch('/api/wallet/transact', { method:'POST', headers:{'Content-Type':'application/json'}, body:JSON.stringify({ username: this.user.username, type, amount: pkg.chips, price: pkg.price, details: type==='DEPOSIT'?{senderName:this.walletForm.sender}:{...this.cardForm} }) }).then(res=>res.json()); if(r.success) { this.notify(r.msg, 'success'); this.refreshUser(); this.selectedPackage=null; this.selectedWithdraw=null; } else this.notify(r.error, 'error'); },
+                async redeemCode() { if(!this.redeemInput) return; const r = await fetch('/api/user/redeem', { method:'POST', headers:{'Content-Type':'application/json'}, body:JSON.stringify({ username: this.user.username, code: this.redeemInput }) }).then(res=>res.json()); if(r.success) { this.notify(`${r.amount} Çip Kazandınız!`, 'success'); this.redeemInput = ''; this.refreshUser(); } else this.notify(r.error, 'error'); },
+
+                // GAMES
+                startCupGame() { if(this.cupState.bet > this.user.chips) return this.notify('Bakiye Yetersiz', 'error'); this.user.chips -= this.cupState.bet; this.cupState.msg = 'Karıştırılıyor...'; this.cupState.status = 'shuffle'; this.cupState.ballPos = Math.floor(Math.random() * 3); this.cups[this.cupState.ballPos].lift = true; setTimeout(() => { this.cups[this.cupState.ballPos].lift = false; setTimeout(() => { let s = 0; let int = setInterval(() => { let pos = [-150, 0, 150].sort(() => Math.random() - 0.5); this.cups.forEach((c, i) => c.x = pos[i]); s++; if(s > 8) { clearInterval(int); this.cupState.msg = 'SEÇİM YAP!'; this.cupState.status = 'pick'; } }, 400); }, 500); }, 1000); },
+                pickCup(index) { if(this.cupState.status !== 'pick') return; this.cups[index].lift = true; if(index === this.cupState.ballPos) { this.cupState.msg = 'KAZANDIN!'; this.user.chips += this.cupState.bet * 2; this.notify('Tebrikler!', 'success'); } else { this.cupState.msg = 'KAYBETTİN!'; this.cups[this.cupState.ballPos].lift = true; this.notify('Maalesef...', 'error'); } this.cupState.status = 'idle'; setTimeout(() => { this.cups.forEach(c => c.lift = false); this.cups[0].x=-150; this.cups[1].x=0; this.cups[2].x=150; }, 2000); },
+                handleAviatorButton() { if (this.aviator.flying) { this.aviator.flying = false; this.aviator.winAmount = Math.floor(this.aviator.bet * parseFloat(this.aviator.display)); this.user.chips += this.aviator.winAmount; this.notify(`+${this.aviator.winAmount} Çip`, 'success'); } else this.playAviator(); },
+                async playAviator() { if(this.aviator.bet > this.user.chips) return this.notify('Bakiye yetersiz', 'error'); this.aviator.flying = true; this.aviator.crashed = false; this.aviator.winAmount = 0; this.aviator.display = "1.00"; this.user.chips -= this.aviator.bet; const r = await fetch('/api/game/aviator', { method:'POST', headers:{'Content-Type':'application/json'}, body:JSON.stringify({username:this.user.username, bet:this.aviator.bet}) }).then(res=>res.json()); this.aviator.target = r.crash || 1.00; this.aviator.startTime = performance.now(); },
+                gameLoop(timestamp) { this.drawAviator(); if(this.aviator.flying) { const elapsed = (timestamp - this.aviator.startTime) / 1000; const spd = parseFloat(this.settings.aviatorSpeed) || 0.1; let currentVal = 1 + (elapsed * spd); if(currentVal >= this.aviator.target) { this.aviator.display = this.aviator.target.toFixed(2); this.aviator.flying = false; this.aviator.crashed = true; this.aviator.history.unshift(this.aviator.target); if(this.aviator.history.length > 10) this.aviator.history.pop(); } else { this.aviator.display = currentVal.toFixed(2); } } requestAnimationFrame(this.gameLoop.bind(this)); },
+                drawAviator() { const c = document.getElementById('aviatorCanvas'); if(!c) return; const ctx = c.getContext('2d'); if(c.width !== c.offsetWidth) { c.width = c.offsetWidth; c.height = c.offsetHeight; } ctx.clearRect(0,0,c.width,c.height); ctx.strokeStyle='rgba(255,255,255,0.05)'; ctx.beginPath(); for(let i=0;i<c.width;i+=50){ctx.moveTo(i,0);ctx.lineTo(i,c.height);} for(let i=0;i<c.height;i+=50){ctx.moveTo(0,i);ctx.lineTo(c.width,i);} ctx.stroke(); if(this.aviator.flying || this.aviator.crashed) { const p = parseFloat(this.aviator.display); const x = Math.min(c.width - 50, (p-1)*50); const y = c.height - Math.min(c.height - 50, (p-1)*40) - 20; ctx.beginPath(); ctx.moveTo(0,c.height); ctx.quadraticCurveTo(x/2,c.height,x,y); ctx.lineTo(0,y); const g = ctx.createLinearGradient(0,y,0,c.height); g.addColorStop(0, 'rgba(124,58,237,0.4)'); g.addColorStop(1, 'transparent'); ctx.fillStyle = g; ctx.fill(); ctx.beginPath(); ctx.moveTo(0,c.height); ctx.quadraticCurveTo(x/2,c.height,x,y); ctx.strokeStyle='#a855f7'; ctx.lineWidth=4; ctx.stroke(); ctx.fillStyle='#fff'; ctx.beginPath(); ctx.arc(x,y,6,0,Math.PI*2); ctx.fill(); } },
+                startMines() { this.mines.active=true; this.mines.currentWin=this.mines.bet; this.mines.grid=Array(25).fill({status:null}); },
+                clickMine(i) { if(!this.mines.active || this.mines.grid[i].status) return; const safe = Math.random()>0.05; this.mines.grid[i] = {status: safe ? 'safe' : 'mine'}; if(!safe) { this.mines.active=false; this.notify('BOOM! Kaybettin.', 'error'); } else { this.mines.currentWin += 50; this.notify('+50 Çip', 'success'); } },
+                cashoutMines() { this.user.chips += this.mines.currentWin; this.mines.active=false; this.notify(`Kazandın: ${this.mines.currentWin} Çip`, 'success'); }
+            }
+        }
+    </script>
+</body>
+</html>
